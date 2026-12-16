@@ -84,12 +84,37 @@
       };
     }
 
+    // нарисовать текст по центру
     function drawCenteredText(text, x, y, font, color = 'black') {
       ctx.font = font;
       ctx.fillStyle = color;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(text, x, y);
+    }
+
+    // нарисовать картинку в прямоугольнике (с сохранением пропорций картинки)
+    function drawImageFit(img, x, y, maxWidth, maxHeight) {
+      const imgRatio = img.width / img.height;
+      const boxRatio = maxWidth / maxHeight;
+
+      let drawWidth, drawHeight;
+
+      if (imgRatio > boxRatio) {
+        // Картинка шире — ограничиваем по ширине
+        drawWidth = maxWidth;
+        drawHeight = maxWidth / imgRatio;
+      } else {
+        // Картинка выше — ограничиваем по высоте
+        drawHeight = maxHeight;
+        drawWidth = maxHeight * imgRatio;
+      }
+
+      // Центрируем внутри прямоугольника
+      const dx = x + (maxWidth - drawWidth) / 2;
+      const dy = y + (maxHeight - drawHeight) / 2;
+
+      ctx.drawImage(img, dx, dy, drawWidth, drawHeight);
     }
 
     // Проверяет, пересекаются ли два прямоугольника
@@ -131,6 +156,14 @@
     let btnAreaH = canvas.height - btnAreaTop;
     const btnCenter = { x: canvas.width / 2, y: btnAreaTop + 0.5 * btnAreaH };
 
+    // место для картинок в графических картах
+    const imageArea = {
+      x: indent,
+      y: indent,
+      w: canvas.width - 2 * indent,
+      h: canvas.height - indent - btnAreaH
+    }
+
     // ---------- картинки ----------
     const imageSources0 = [
       'img/0-0.jpg',
@@ -170,10 +203,16 @@
       'img/1-5c.jpg',
     ];
 
+    const imageSources = [
+      'img/intro.jpg', // заставка
+      'img/final.jpg' // финал
+    ];
+
     let images0 = null;
     let images0c = null;
     let images1 = null;
     let images1c = null;
+    let images = null;
 
 
     // ---------- Item ----------
@@ -331,7 +370,7 @@
       cy = 0; // center
       x = 0;
       y = 0;
-      w = 600;
+      w = 800;
       h = 100;
       text = '';
       visible = true;
@@ -419,17 +458,62 @@
       }
     }
 
+
+    class ImageMap {
+      finished = 0;
+      image = null;
+      button = null;
+
+      constructor(image, btnText) {
+        this.image = image;
+        this.button = new Button(btnCenter.x, btnCenter.y, btnText);
+        this.init();
+      }
+
+      init() {
+        this.finished = 0;
+      }
+
+      pointerdown(e) {
+        const p = canvasPoint(e);
+        if (this.button.mouseHit(p.x, p.y))
+          this.finished = 1;
+      }
+
+      pointermove(e) {
+      }
+
+      pointerup(e) {
+      }
+
+      pointercancel(e) {
+      }
+
+      draw(time) {
+        drawImageFit(this.image, imageArea.x, imageArea.y, imageArea.w, imageArea.h);
+        this.button.draw();
+      }
+    }
+
+
     class PuzzleMap {
       stage = 0; // 0 - не собран, 1 - собран
       finished = 0;
       items = null;
+      text = '';
       button = null;
       traps = null;
-      scenario;
+      scenario;  // 0 - good, 1 - bad
 
       constructor(scenario) {
         this.scenario = scenario;
-        this.button = new Button(btnCenter.x, btnCenter.y, 'Далее');
+
+        if (this.scenario == 0)
+          this.text = 'Бережём природу вместе';
+        else
+          this.text = 'Если не беречь природу...';
+
+        this.button = new Button(btnCenter.x, btnCenter.y, 'Каким будет мир?');
         this.buildItems();
         this.traps = [
           new Trap(0, this.scenario, trapArea.x + 0 * side, trapArea.y),
@@ -493,34 +577,39 @@
 
       analyze() {
         let fullTraps = 0; // количество полных ловушек
+        let partialTraps = 0; // количество неполных ловушек, для быстрого (quick) режима
 
         // для каждой ловушки
         for (let trap of this.traps) {
+
           // ищем все элементы, пойманные в эту ловушку
           let trappedItems = [];
-
           for (let item of this.items) {
             if (item.trap == trap)
               trappedItems.push(item);
           }
 
           // анализируем пойманные элементы
-          if (trappedItems.length == 4) {
-            // поймано 4 элемента
+          if (trappedItems.length == 4) { // поймано 4 элемента
             if (trap.num == trappedItems[1].num &&
               trap.num == trappedItems[1].num &&
               trap.num == trappedItems[2].num &&
               trap.num == trappedItems[3].num
             ) {
-              // картинка ловушки совпала с картинками всех 4 элементов в ловушке
-              // плюс одна полная ловушка
-              fullTraps++;
+              // все пойманные элементы - свои
+              // (картинка ловушки совпала с картинками пойманных элементов)
+
+              fullTraps++; // плюс одна полная ловушка
             }
+          }
+
+          if (trappedItems.length > 1) { // поймано больше одного элемента (возможно чужих)
+            partialTraps++;
           }
         }
 
         if (fullTraps == 6 ||  // все ловушки заполнены правильно
-          (fullTraps > 0 && paramQuick)) { // или хоть одна + быстрый режим
+          (partialTraps > 0 && paramQuick)) { // или любая ловушка с двумя элементами + быстрый режим
           this.stage = 1;
           this.button.visible = true;
         }
@@ -664,6 +753,13 @@
         ctx.lineTo(trapArea.x + 3 * side, trapArea.y + side);
 
         ctx.stroke();
+
+        // рисуем текст
+        if (this.stage == 0) {
+          drawCenteredText(this.text,
+            btnCenter.x, btnCenter.y,
+            "bold 60px Courier new", 'steelblue');
+        }
 
         // рисуем фигуры. перебор массива в прямом порядке
         for (let item of this.items) {
@@ -812,10 +908,7 @@
       constructor() {
         // создаём карты в нужном порядке:
 
-        // this.maps.push(new FlipMap(0)); // debug
-        // this.maps.push(new FlipMap(1)); // debug
-
-        this.maps.push(new TextMap('Экологическая игра'));
+        this.maps.push(new ImageMap(images[0], 'Начать игру'));
 
         {
           let m = new PuzzleMap(0);
@@ -823,7 +916,6 @@
         }
 
         this.maps.push(new FlipMap(0));
-        // this.maps.push(new TextMap('Чистый светлый мир'));
 
         {
           let m = new PuzzleMap(1);
@@ -831,9 +923,8 @@
         }
 
         this.maps.push(new FlipMap(1));
-        // this.maps.push(new TextMap('Грязный унылый мир'));
 
-        this.maps.push(new TextMap('Отличный результат!', 'Начать сначала'));
+        this.maps.push(new ImageMap(images[0], 'Начать сначала'));
 
         this.map = this.maps[this.current];
       }
@@ -856,6 +947,7 @@
     images0c = await loadImages(imageSources0c); // контуры
     images1 = await loadImages(imageSources1);
     images1c = await loadImages(imageSources1c); // контуры
+    images = await loadImages(imageSources); // остальное
 
     const steps = new Steps();
 
