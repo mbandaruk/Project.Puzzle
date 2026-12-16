@@ -152,6 +152,10 @@
       h: canvas.height
     };
 
+    let textAreaTop = (indent);
+    let textAreaH = trapArea.y - indent;
+    const textCenter = { x: canvas.width / 2, y: textAreaTop + 0.5 * textAreaH };
+
     let btnAreaTop = (trapArea.y + trapArea.h);
     let btnAreaH = canvas.height - btnAreaTop;
     const btnCenter = { x: canvas.width / 2, y: btnAreaTop + 0.5 * btnAreaH };
@@ -755,11 +759,9 @@
         ctx.stroke();
 
         // рисуем текст
-        if (this.stage == 0) {
-          drawCenteredText(this.text,
-            btnCenter.x, btnCenter.y,
-            "bold 60px Courier new", 'steelblue');
-        }
+        drawCenteredText(this.text,
+          textCenter.x, textCenter.y,
+          "bold 60px Courier new", 'steelblue');
 
         // рисуем фигуры. перебор массива в прямом порядке
         for (let item of this.items) {
@@ -782,8 +784,9 @@
 
     class FlipMap {
       finished = 0;
-      scenario;
+      scenario;  // 0 - good, 1 - bad
       stage = 0; // 0 - анимация, 1 - анимация закончена
+      text = '';
 
       cx; cy;
       baseH; baseW;
@@ -797,6 +800,11 @@
 
       constructor(scenario) {
         this.scenario = scenario;
+        if (this.scenario == 0)
+          this.text = 'Прекрасный город будущего';
+        else
+          this.text = 'Ужасное будущее';
+
         this.cx = trapArea.x + 0.5 * trapArea.w;
         this.cy = trapArea.y + 0.5 * trapArea.h;
         this.baseW = trapArea.w;
@@ -893,6 +901,11 @@
 
           ctx.drawImage(image, this.x, this.y, this.w, this.h);
         }
+
+        // рисуем текст
+        drawCenteredText(this.text,
+          textCenter.x, textCenter.y,
+          "bold 60px Courier new", 'steelblue');
 
         this.button.draw();
       }
