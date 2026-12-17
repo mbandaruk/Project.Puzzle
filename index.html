@@ -608,14 +608,15 @@
           }
 
           if (trappedItems.length > 1) { // поймано больше одного элемента (возможно чужих)
-            partialTraps++;
+            partialTraps++; // плюс одна неполная ловушка
           }
         }
 
         if (fullTraps == 6 ||  // все ловушки заполнены правильно
-          (partialTraps > 0 && paramQuick)) { // или любая ловушка с двумя элементами + быстрый режим
+          (partialTraps > 0 && paramQuick)) { // или есть неполная ловушка + быстрый режим
           this.stage = 1;
           this.button.visible = true;
+          this.drag.active = false;
         }
       }
 
